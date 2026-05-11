@@ -40,6 +40,12 @@ import {
   getOrderedTextureEntries,
   type LoadedTextureSet,
 } from './pomMaterial';
+import {
+  countPbrpxCategories,
+  createPbrpxMaterialDefinition,
+  getPbrpxTextureAssets,
+  isPbrpxAssetId,
+} from './pbrpx';
 
 extend(THREE as any);
 
@@ -56,6 +62,8 @@ const RESOLUTION_OPTIONS: Array<{ value: TextureResolution; label: string }> = [
   { value: '1k', label: '1K' },
   { value: '2k', label: '2K' },
   { value: '4k', label: '4K' },
+  { value: '8k', label: '8K' },
+  { value: '16k', label: '16K' },
 ];
 
 type AssetState = {
@@ -117,10 +125,22 @@ export function App() {
 
     setAssetState((current) => ({ ...current, loading: true, error: undefined }));
 
-    Promise.all([getTextureAssets(controller.signal), getTextureCategories(controller.signal)])
-      .then(([assets, categories]) => {
+    Promise.all([
+      getTextureAssets(controller.signal),
+      getTextureCategories(controller.signal),
+      getPbrpxTextureAssets(controller.signal),
+    ])
+      .then(([polyhavenAssets, categories, pbrpxAssets]) => {
         if (!controller.signal.aborted) {
-          setAssetState({ assets, categories, loading: false });
+          const mergedCategories = mergeCategoryCounts(categories, countPbrpxCategories(pbrpxAssets));
+          const assets = [...polyhavenAssets, ...pbrpxAssets];
+
+          mergedCategories.all = assets.length;
+          setAssetState({
+            assets,
+            categories: mergedCategories,
+            loading: false,
+          });
         }
       })
       .catch((error: unknown) => {
@@ -158,16 +178,20 @@ export function App() {
       error: undefined,
     }));
 
-    Promise.all([
-      assetById.get(selectedId)
-        ? Promise.resolve(assetById.get(selectedId)!)
-        : getTextureInfo(selectedId, controller.signal),
-      getTextureFiles(selectedId, controller.signal),
-    ])
-      .then(([asset, files]) => {
+    const materialRequest = isPbrpxAssetId(selectedId)
+      ? createPbrpxMaterialDefinition(selectedId, resolution, controller.signal)
+      : Promise.all([
+          assetById.get(selectedId)
+            ? Promise.resolve(assetById.get(selectedId)!)
+            : getTextureInfo(selectedId, controller.signal),
+          getTextureFiles(selectedId, controller.signal),
+        ]).then(([asset, files]) => createMaterialDefinition(asset, files, resolution));
+
+    materialRequest
+      .then((material) => {
         if (!controller.signal.aborted) {
           setMaterialState({
-            material: createMaterialDefinition(asset, files, resolution),
+            material,
             loading: false,
           });
         }
@@ -391,6 +415,7 @@ function PreviewCanvas({
     <Canvas
       camera={{ position: [8, 7, 8], fov: 40, near: 0.1, far: 150 }}
       dpr={[1, 2]}
+      frameloop="demand"
       gl={createWebGpuRenderer}
       onCreated={({ camera }) => {
         camera.lookAt(0, 0, 0);
@@ -705,7 +730,7 @@ function MaterialHud({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-600">
                 <Layers3 className="h-3 w-3" />
-                {material.source === 'polyhaven' ? 'Poly Haven' : 'Local'}
+                {getMaterialSourceLabel(material)}
               </span>
               <span
                 className={[
@@ -1168,6 +1193,28 @@ function clamp(value: number, min: number, max: number) {
 
 function roundToStep(value: number, step: number) {
   return Math.round(value / step) * step;
+}
+
+function getMaterialSourceLabel(material: MaterialDefinition) {
+  switch (material.source) {
+    case 'polyhaven':
+      return 'Poly Haven';
+    case 'pbrpx':
+      return 'PBRPX';
+    case 'local':
+    default:
+      return 'Local';
+  }
+}
+
+function mergeCategoryCounts(...categoryMaps: PolyHavenCategoriesResponse[]) {
+  return categoryMaps.reduce<PolyHavenCategoriesResponse>((merged, categoryMap) => {
+    for (const [category, count] of Object.entries(categoryMap)) {
+      merged[category] = (merged[category] ?? 0) + count;
+    }
+
+    return merged;
+  }, {});
 }
 
 function getErrorMessage(error: unknown) {

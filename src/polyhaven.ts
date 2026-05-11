@@ -3,7 +3,7 @@ export const POLYHAVEN_API_BASE =
 
 export const LOCAL_STONEWORK_ID = 'local-stonework';
 
-export type TextureResolution = '1k' | '2k' | '4k';
+export type TextureResolution = '1k' | '2k' | '4k' | '8k' | '16k';
 
 export type SortMode = 'pom' | 'popular' | 'newest' | 'name';
 
@@ -46,7 +46,7 @@ export type MaterialMapUrls = {
   metalness?: string;
 };
 
-export type MaterialSource = 'local' | 'polyhaven';
+export type MaterialSource = 'local' | 'polyhaven' | 'pbrpx';
 
 export type MaterialDefinition = {
   id: string;
@@ -104,9 +104,11 @@ const POM_TAG_HINTS = new Set([
 ]);
 
 const RESOLUTION_FALLBACKS: Record<TextureResolution, string[]> = {
-  '1k': ['1k', '2k', '4k', '8k'],
-  '2k': ['2k', '1k', '4k', '8k'],
-  '4k': ['4k', '2k', '1k', '8k'],
+  '1k': ['1k', '2k', '4k', '8k', '16k'],
+  '2k': ['2k', '1k', '4k', '8k', '16k'],
+  '4k': ['4k', '2k', '1k', '8k', '16k'],
+  '8k': ['8k', '4k', '2k', '1k', '16k'],
+  '16k': ['16k', '8k', '4k', '2k', '1k'],
 };
 
 const COLOR_FORMATS = ['jpg', 'png', 'webp'];
