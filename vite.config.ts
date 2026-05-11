@@ -12,18 +12,36 @@ const polyhavenProxy = {
   rewrite: (path: string) => path.replace(/^\/polyhaven-api/, ''),
 };
 
+const pbrpxApiProxy = {
+  target: 'https://api.pbrpx.com',
+  changeOrigin: true,
+  secure: true,
+  rewrite: (path: string) => path.replace(/^\/pbrpx-api/, ''),
+};
+
+const pbrpxAssetProxy = {
+  target: 'https://asset.pbrpx.com',
+  changeOrigin: true,
+  secure: true,
+  rewrite: (path: string) => path.replace(/^\/pbrpx-assets/, ''),
+};
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     host: '0.0.0.0',
     proxy: {
       '/polyhaven-api': polyhavenProxy,
+      '/pbrpx-api': pbrpxApiProxy,
+      '/pbrpx-assets': pbrpxAssetProxy,
     },
   },
   preview: {
     host: '0.0.0.0',
     proxy: {
       '/polyhaven-api': polyhavenProxy,
+      '/pbrpx-api': pbrpxApiProxy,
+      '/pbrpx-assets': pbrpxAssetProxy,
     },
   },
 });
