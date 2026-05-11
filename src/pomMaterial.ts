@@ -108,13 +108,11 @@ function parallaxOcclusionMapping(heightMap: ReturnType<typeof textureNode>) {
     const [startUv, viewDirTs, depthScale] = args;
     const ddxUv = dFdx(startUv);
     const ddyUv = dFdy(startUv);
-    const viewZ = abs(viewDirTs.z);
-    const safeViewZ = max(viewZ, 0.45);
-    const grazingFade = saturate(viewZ.sub(0.25).div(0.35));
-    const angleFactor = saturate(float(1).sub(safeViewZ).div(0.55));
+    const safeViewZ = max(abs(viewDirTs.z), 0.2);
+    const angleFactor = saturate(float(1).sub(safeViewZ).div(0.8));
     const depthLayers = mix(float(PARALLAX_MIN_LAYERS), float(PARALLAX_MAX_LAYERS), angleFactor);
     const layerDepth = float(1).div(depthLayers);
-    const uvDelta = viewDirTs.xy.mul(depthScale.mul(grazingFade)).div(safeViewZ.mul(depthLayers));
+    const uvDelta = viewDirTs.xy.mul(depthScale).div(safeViewZ.mul(depthLayers));
     const posDelta = vec3(uvDelta, layerDepth);
     const currentPos = vec3(startUv, 1).toVar();
     const prevPos = vec3(startUv, 1).toVar();
