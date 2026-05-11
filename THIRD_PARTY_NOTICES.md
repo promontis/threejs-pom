@@ -2,7 +2,7 @@
 
 ## webgpu-renderer parallax stonework textures
 
-The files in `public/textures/stonework/` are copied from:
+The files in `public/textures/stonework/` are WebP transcodes derived from:
 https://github.com/khudiiash/webgpu-renderer/tree/main/demos/intermediate/parallax/assets/textures/stonework
 
 MIT License
