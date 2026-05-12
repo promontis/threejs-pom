@@ -7,7 +7,7 @@ const polyhavenProxy = {
   changeOrigin: true,
   secure: true,
   headers: {
-    'User-Agent': 'oprit-three-webgpu-parallax/0.0.0 (local development; https://polyhaven.com/our-api)',
+    'User-Agent': 'promontis-pom/0.1.0 (local development; https://polyhaven.com/our-api)',
   },
   rewrite: (path: string) => path.replace(/^\/polyhaven-api/, ''),
 };
@@ -28,6 +28,9 @@ const pbrpxAssetProxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    outDir: 'dist-demo',
+  },
   server: {
     host: '0.0.0.0',
     proxy: {

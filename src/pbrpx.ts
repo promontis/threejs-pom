@@ -116,33 +116,33 @@ export async function createPbrpxMaterialDefinition(
   );
 
   if (!details) {
-    throw new Error(`PBRPX asset ${assetId} is niet gevonden.`);
+    throw new Error(`PBRPX asset ${assetId} was not found.`);
   }
 
   const availableResolutions = getAvailablePbrpxResolutions(details.resolutions);
   const resolution = pickPbrpxResolution(preferredResolution, availableResolutions);
 
   if (details.is_remenber === false) {
-    throw new Error(`${formatPbrpxName(details)} is niet beschikbaar zonder PBRPX-login.`);
+    throw new Error(`${formatPbrpxName(details)} is not available without a PBRPX login.`);
   }
 
   const maps = await pickPbrpxMaps(details, resolution, signal);
   const warnings: string[] = [];
 
   if (!maps.albedo) {
-    throw new Error(`${formatPbrpxName(details)} heeft geen bruikbare albedo-map.`);
+    throw new Error(`${formatPbrpxName(details)} does not have a usable albedo map.`);
   }
 
   if (!maps.height) {
-    warnings.push('Geen displacement-map gevonden, POM staat uit voor deze texture.');
+    warnings.push('No displacement map found, so POM is disabled for this texture.');
   }
 
   if (!maps.normal) {
-    warnings.push('Geen normal-map gevonden.');
+    warnings.push('No normal map found.');
   }
 
   if (!maps.roughness) {
-    warnings.push('Geen roughness-map gevonden.');
+    warnings.push('No roughness map found.');
   }
 
   const mapUrls: MaterialMapUrls = {
@@ -349,13 +349,13 @@ async function fetchPbrpxJson<T>(path: string, init: RequestInit = {}) {
   });
 
   if (!response.ok) {
-    throw new Error(`PBRPX API gaf ${response.status} terug voor ${path}.`);
+    throw new Error(`PBRPX API returned ${response.status} for ${path}.`);
   }
 
   const payload = await response.json() as PbrpxApiResponse<T>;
 
   if (payload.errno !== 0) {
-    throw new Error(payload.errmsg || `PBRPX API gaf errno ${payload.errno} terug voor ${path}.`);
+    throw new Error(payload.errmsg || `PBRPX API returned errno ${payload.errno} for ${path}.`);
   }
 
   return payload.data;

@@ -1,28 +1,50 @@
 {
-  "name": "oprit-three-webgpu-parallax",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@promontis/pom",
+  "version": "0.1.0",
+  "private": false,
   "type": "module",
+  "description": "Three.js WebGPU TSL surface materials with parallax occlusion mapping.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js",
+      "import": "./dist/index.js"
+    },
+    "./pomMaterial": {
+      "types": "./dist/pomMaterial.d.ts",
+      "default": "./dist/pomMaterial.js",
+      "import": "./dist/pomMaterial.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc && vite build",
+    "build": "npm run build:lib && npm run build:demo",
+    "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json",
+    "build:demo": "tsc && vite build",
     "preview": "vite preview --host 0.0.0.0"
   },
-  "dependencies": {
-    "@headlessui/react": "^2.2.10",
-    "@react-three/drei": "^10.7.7",
-    "@react-three/fiber": "^9.6.1",
-    "lucide-react": "^1.14.0",
-    "react": "^19.2.6",
-    "react-dom": "^19.2.6",
+  "peerDependencies": {
     "three": "^0.184.0"
   },
   "devDependencies": {
+    "@headlessui/react": "^2.2.10",
+    "@react-three/drei": "^10.7.7",
+    "@react-three/fiber": "^9.6.1",
     "@tailwindcss/vite": "^4.3.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.184.1",
     "@vitejs/plugin-react": "^6.0.1",
+    "lucide-react": "^1.14.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "three": "^0.184.0",
     "tailwindcss": "^4.3.0",
     "typescript": "^5.9.3",
     "vite": "^8.0.12"

@@ -52,10 +52,10 @@ extend(THREE as any);
 const DEFAULT_POLYHAVEN_SELECTION = 'aerial_rocks_02';
 
 const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
-  { value: 'pom', label: 'POM-kans' },
-  { value: 'popular', label: 'Populair' },
-  { value: 'newest', label: 'Nieuw' },
-  { value: 'name', label: 'Naam' },
+  { value: 'pom', label: 'POM score' },
+  { value: 'popular', label: 'Popular' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'name', label: 'Name' },
 ];
 
 const RESOLUTION_OPTIONS: Array<{ value: TextureResolution; label: string }> = [
@@ -77,6 +77,17 @@ type MaterialState = {
   material: MaterialDefinition;
   loading: boolean;
   error?: string;
+};
+
+type WebGpuSupport =
+  | { state: 'checking' }
+  | { state: 'available' }
+  | { state: 'unavailable'; title: string; detail: string; actionHref?: string; actionLabel?: string };
+
+type NavigatorWithGpu = Navigator & {
+  gpu?: {
+    requestAdapter?: (options?: { powerPreference?: 'low-power' | 'high-performance' }) => Promise<unknown>;
+  };
 };
 
 type LightingSettings = {
@@ -223,7 +234,7 @@ export function App() {
       .sort(([, countA], [, countB]) => countB - countA);
 
     return [
-      { value: 'all', label: `Alle textures (${assetState.categories.all ?? assetState.assets.length})` },
+      { value: 'all', label: `All textures (${assetState.categories.all ?? assetState.assets.length})` },
       ...entries.map(([value, count]) => ({
         value,
         label: `${value} (${count})`,
@@ -296,7 +307,7 @@ export function App() {
                 className="h-10 w-full rounded-md border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100"
                 name="texture-search"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Zoek op naam, tag of categorie"
+                placeholder="Search by name, tag, or category"
                 type="search"
                 value={query}
               />
@@ -305,7 +316,7 @@ export function App() {
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
               <SelectControl
                 icon={<Filter className="h-4 w-4" />}
-                label="Categorie"
+                label="Category"
                 onChange={setCategory}
                 options={categoryOptions}
                 value={category}
@@ -319,7 +330,7 @@ export function App() {
               />
               <SelectControl
                 icon={<ImageIcon className="h-4 w-4" />}
-                label="Resolutie"
+                label="Resolution"
                 onChange={setResolution}
                 options={RESOLUTION_OPTIONS}
                 value={resolution}
@@ -329,13 +340,13 @@ export function App() {
 
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             {assetState.error ? (
-              <Notice tone="error" title="Poly Haven laden mislukt">
+              <Notice tone="error" title="Poly Haven failed to load">
                 {assetState.error}
               </Notice>
             ) : null}
 
             <div className="mb-3 flex items-center justify-between gap-3 text-xs text-slate-500">
-              <span>{assetState.loading ? 'Textures ophalen' : `${filteredAssets.length} resultaten`}</span>
+              <span>{assetState.loading ? 'Fetching textures' : `${filteredAssets.length} results`}</span>
               {assetState.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             </div>
 
@@ -395,17 +406,47 @@ function PreviewCanvas({
   pomScale: number;
   tiling: number;
 }) {
-  const [hasWebGpu, setHasWebGpu] = useState(true);
+  const [webGpuSupport, setWebGpuSupport] = useState<WebGpuSupport>({ state: 'checking' });
 
   useEffect(() => {
-    setHasWebGpu('gpu' in navigator);
+    let cancelled = false;
+
+    checkWebGpuSupport().then((support) => {
+      if (!cancelled) {
+        setWebGpuSupport(support);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  if (!hasWebGpu) {
+  if (webGpuSupport.state === 'checking') {
+    return (
+      <div className="flex h-full min-h-[52vh] items-center justify-center p-6 text-center lg:min-h-screen">
+        <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white/85 px-4 py-3 text-sm text-slate-700">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          Checking WebGPU...
+        </div>
+      </div>
+    );
+  }
+
+  if (webGpuSupport.state === 'unavailable') {
     return (
       <div className="flex h-full min-h-[52vh] items-center justify-center p-6 text-center lg:min-h-screen">
         <div className="max-w-md rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          WebGPU is niet beschikbaar in deze browser. Open de app in een recente Chromium-browser om de POM-preview te zien.
+          <p className="font-semibold">{webGpuSupport.title}</p>
+          <p className="mt-1 text-xs">{webGpuSupport.detail}</p>
+          {webGpuSupport.actionHref && webGpuSupport.actionLabel ? (
+            <a
+              className="mt-3 inline-flex rounded border border-amber-400 px-3 py-1.5 text-xs font-semibold hover:bg-amber-100"
+              href={webGpuSupport.actionHref}
+            >
+              {webGpuSupport.actionLabel}
+            </a>
+          ) : null}
         </div>
       </div>
     );
@@ -679,7 +720,7 @@ function TextureLoading() {
   return (
     <Html center>
       <div className="rounded-md border border-white/60 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700 shadow-sm">
-        Texture laden
+        Loading texture
       </div>
     </Html>
   );
@@ -777,12 +818,12 @@ function MaterialHud({
         {materialState.loading ? (
           <div className="mt-3 flex items-center gap-2 text-xs font-medium text-slate-600">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Maps ophalen
+            Fetching maps
           </div>
         ) : null}
 
         {materialState.error ? (
-          <Notice tone="error" title="Texture laden mislukt">
+          <Notice tone="error" title="Texture failed to load">
             {materialState.error}
           </Notice>
         ) : null}
@@ -811,7 +852,7 @@ function MaterialHud({
 
         <SliderControl
           disabled={!pomEnabled}
-          label="Diepte"
+          label="Depth"
           max={pomProfile.maxScale}
           min={0.002}
           onChange={onPomScaleChange}
@@ -832,10 +873,10 @@ function MaterialHud({
         <div className="flex items-center justify-between gap-4 text-sm font-medium text-slate-800">
           <span className="inline-flex items-center gap-2">
             <Sun className="h-4 w-4 text-amber-600" />
-            Licht
+            Lighting
           </span>
           <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
-            <span>Schaduw</span>
+            <span>Shadows</span>
             <input
               checked={lighting.shadowsEnabled}
               className="h-4 w-4 accent-cyan-600"
@@ -849,7 +890,7 @@ function MaterialHud({
         <div className="grid grid-cols-2 gap-x-4">
           <SliderControl
             displayValue={`${Math.round(lighting.sunAzimuth)}deg`}
-            label="Zonhoek"
+            label="Sun angle"
             max={360}
             min={0}
             onChange={(value) => setLightingValue('sunAzimuth', value)}
@@ -858,7 +899,7 @@ function MaterialHud({
           />
           <SliderControl
             displayValue={`${Math.round(lighting.sunElevation)}deg`}
-            label="Hoogte"
+            label="Elevation"
             max={70}
             min={8}
             onChange={(value) => setLightingValue('sunElevation', value)}
@@ -866,7 +907,7 @@ function MaterialHud({
             value={lighting.sunElevation}
           />
           <SliderControl
-            label="Zon"
+            label="Sun"
             max={8}
             min={1}
             onChange={(value) => setLightingValue('sunIntensity', value)}
@@ -1078,7 +1119,7 @@ class PreviewErrorBoundary extends React.Component<{ children: React.ReactNode }
       return (
         <div className="flex h-full min-h-[52vh] items-center justify-center p-6 text-center lg:min-h-screen">
           <div className="max-w-md rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-            <p className="font-semibold">3D-preview kon niet starten</p>
+            <p className="font-semibold">3D preview could not start</p>
             <p className="mt-1 text-xs">{this.state.error.message}</p>
           </div>
         </div>
@@ -1087,6 +1128,65 @@ class PreviewErrorBoundary extends React.Component<{ children: React.ReactNode }
 
     return this.props.children;
   }
+}
+
+async function checkWebGpuSupport(): Promise<WebGpuSupport> {
+  if (!window.isSecureContext) {
+    const localhostHref = getLocalhostHref();
+
+    return {
+      state: 'unavailable',
+      title: 'WebGPU is blocked on this origin',
+      detail: `You are currently on ${window.location.origin}. Chrome only exposes WebGPU on a secure origin; open the same dev server via localhost or use HTTPS.`,
+      actionHref: localhostHref,
+      actionLabel: 'Open via localhost',
+    };
+  }
+
+  const gpu = (navigator as NavigatorWithGpu).gpu;
+
+  if (!gpu?.requestAdapter) {
+    return {
+      state: 'unavailable',
+      title: 'WebGPU is not available in this browser context',
+      detail: 'A current Chrome version is not enough if hardware acceleration, the GPU driver, or browser policy disables WebGPU. Open the app directly in Chrome and check chrome://gpu.',
+    };
+  }
+
+  try {
+    const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
+
+    if (!adapter) {
+      return {
+        state: 'unavailable',
+        title: 'No suitable WebGPU adapter found',
+        detail: 'Chrome supports WebGPU, but could not open a GPU adapter. Check hardware acceleration and chrome://gpu, or try the localhost URL directly in Chrome.',
+      };
+    }
+  } catch (error) {
+    return {
+      state: 'unavailable',
+      title: 'WebGPU adapter could not start',
+      detail: getWebGpuErrorDetail(error),
+    };
+  }
+
+  return { state: 'available' };
+}
+
+function getLocalhostHref() {
+  const url = new URL(window.location.href);
+  url.protocol = 'http:';
+  url.hostname = 'localhost';
+  return url.toString();
+}
+
+function getWebGpuErrorDetail(error: unknown) {
+  if (error instanceof Error && error.message) {
+    return `Chrome found WebGPU, but the adapter check failed: ${error.message}`;
+  }
+
+  return 'Chrome found WebGPU, but the adapter check failed. Check hardware acceleration and chrome://gpu.';
 }
 
 async function createWebGpuRenderer(props: any) {
