@@ -19,7 +19,6 @@ import {
   uv,
   vec3,
 } from 'three/tsl';
-import type { MaterialMapUrls } from './polyhaven';
 
 const COLOR_TEXTURE_ANISOTROPY = 8;
 const DATA_TEXTURE_ANISOTROPY = 4;
@@ -36,7 +35,16 @@ export type LoadedTextureSet = {
   metalness?: THREE.Texture;
 };
 
-type SurfaceMaterialOptions = {
+export type MaterialMapUrls = {
+  albedo: string;
+  normal?: string;
+  roughness?: string;
+  ao?: string;
+  height?: string;
+  metalness?: string;
+};
+
+export type SurfaceMaterialOptions = {
   pomEnabled: boolean;
   pomScale: number;
   tiling: number;

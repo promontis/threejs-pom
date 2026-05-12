@@ -182,19 +182,19 @@ export function createMaterialDefinition(
   const warnings: string[] = [];
 
   if (!albedo) {
-    throw new Error(`${asset.name} heeft geen bruikbare diffuse/albedo-map.`);
+    throw new Error(`${asset.name} does not have a usable diffuse/albedo map.`);
   }
 
   if (!height) {
-    warnings.push('Geen displacement-map gevonden, POM staat uit voor deze texture.');
+    warnings.push('No displacement map found, so POM is disabled for this texture.');
   }
 
   if (!normal) {
-    warnings.push('Geen normal-map gevonden.');
+    warnings.push('No normal map found.');
   }
 
   if (!roughness) {
-    warnings.push('Geen roughness-map gevonden.');
+    warnings.push('No roughness map found.');
   }
 
   return {
@@ -348,7 +348,7 @@ async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   });
 
   if (!response.ok) {
-    throw new Error(`Poly Haven API gaf ${response.status} terug voor ${path}.`);
+    throw new Error(`Poly Haven API returned ${response.status} for ${path}.`);
   }
 
   return response.json() as Promise<T>;
