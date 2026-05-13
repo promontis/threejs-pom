@@ -26,10 +26,14 @@ const pbrpxAssetProxy = {
   rewrite: (path: string) => path.replace(/^\/pbrpx-assets/, ''),
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  root: 'demo',
+  base: mode === 'production' ? process.env.VITE_BASE_PATH ?? '/' : '/',
+  publicDir: false,
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: 'dist-demo',
+    outDir: '../dist-demo',
+    emptyOutDir: true,
   },
   server: {
     host: '0.0.0.0',
@@ -47,4 +51,4 @@ export default defineConfig({
       '/pbrpx-assets': pbrpxAssetProxy,
     },
   },
-});
+}));

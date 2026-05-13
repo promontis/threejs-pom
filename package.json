@@ -3,7 +3,31 @@
   "version": "0.1.0",
   "private": false,
   "type": "module",
-  "description": "Three.js WebGPU TSL surface materials with parallax occlusion mapping.",
+  "description": "Three.js WebGPU TSL surface material with parallax occlusion mapping (POM).",
+  "keywords": [
+    "three",
+    "threejs",
+    "three.js",
+    "webgpu",
+    "tsl",
+    "parallax",
+    "parallax-occlusion-mapping",
+    "pom",
+    "pbr",
+    "material",
+    "shader"
+  ],
+  "author": "Promontis (https://promontis.nl)",
+  "license": "MIT",
+  "homepage": "https://github.com/promontis/threejs-pom#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/promontis/threejs-pom.git"
+  },
+  "bugs": {
+    "url": "https://github.com/promontis/threejs-pom/issues"
+  },
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -20,6 +44,7 @@
   "files": [
     "dist",
     "README.md",
+    "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
@@ -27,10 +52,17 @@
     "build": "npm run build:lib && npm run build:demo",
     "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json",
     "build:demo": "tsc && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "prepublishOnly": "npm run build:lib"
   },
   "peerDependencies": {
-    "three": "^0.184.0"
+    "three": ">=0.180.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "devDependencies": {
     "@headlessui/react": "^2.2.10",

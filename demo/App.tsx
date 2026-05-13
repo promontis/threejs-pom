@@ -17,8 +17,6 @@ import {
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import {
-  LOCAL_STONEWORK_ID,
-  LOCAL_STONEWORK_MATERIAL,
   type MaterialDefinition,
   type PolyHavenAsset,
   type PolyHavenCategoriesResponse,
@@ -39,7 +37,7 @@ import {
   createSurfaceMaterial,
   getOrderedTextureEntries,
   type LoadedTextureSet,
-} from './pomMaterial';
+} from '../src/pomMaterial';
 import {
   countPbrpxCategories,
   createPbrpxMaterialDefinition,
@@ -74,7 +72,7 @@ type AssetState = {
 };
 
 type MaterialState = {
-  material: MaterialDefinition;
+  material: MaterialDefinition | null;
   loading: boolean;
   error?: string;
 };
@@ -119,7 +117,7 @@ export function App() {
   });
   const [selectedId, setSelectedId] = useState(DEFAULT_POLYHAVEN_SELECTION);
   const [materialState, setMaterialState] = useState<MaterialState>({
-    material: LOCAL_STONEWORK_MATERIAL,
+    material: null,
     loading: true,
   });
   const [query, setQuery] = useState('');
@@ -139,7 +137,7 @@ export function App() {
     Promise.all([
       getTextureAssets(controller.signal),
       getTextureCategories(controller.signal),
-      getPbrpxTextureAssets(controller.signal),
+      getPbrpxTextureAssets(controller.signal).catch(() => [] as Awaited<ReturnType<typeof getPbrpxTextureAssets>>),
     ])
       .then(([polyhavenAssets, categories, pbrpxAssets]) => {
         if (!controller.signal.aborted) {
@@ -173,14 +171,6 @@ export function App() {
   }, [assetState.assets]);
 
   useEffect(() => {
-    if (selectedId === LOCAL_STONEWORK_ID) {
-      setMaterialState({
-        material: LOCAL_STONEWORK_MATERIAL,
-        loading: false,
-      });
-      return;
-    }
-
     const controller = new AbortController();
 
     setMaterialState((current) => ({
@@ -224,9 +214,12 @@ export function App() {
   const safePomScale = Math.min(pomScale, pomProfile.maxScale);
 
   useEffect(() => {
+    if (!materialState.material) {
+      return;
+    }
     setPomEnabled(materialState.material.pomCapable);
     setPomScale(pomProfile.defaultScale);
-  }, [materialState.material.id, materialState.material.pomCapable, pomProfile.defaultScale]);
+  }, [materialState.material?.id, materialState.material?.pomCapable, pomProfile.defaultScale]);
 
   const categoryOptions = useMemo(() => {
     const entries = Object.entries(assetState.categories)
@@ -351,7 +344,6 @@ export function App() {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <LocalTextureCard selected={selectedId === LOCAL_STONEWORK_ID} onSelect={() => setSelectedId(LOCAL_STONEWORK_ID)} />
               {visibleAssets.map((asset) => (
                 <TextureCard
                   asset={asset}
@@ -365,28 +357,40 @@ export function App() {
         </aside>
 
         <section className="relative min-h-0 bg-[#dbe8e5] lg:h-screen">
-          <PreviewErrorBoundary>
-            <PreviewCanvas
-              material={materialState.material}
-              lighting={lighting}
-              pomEnabled={pomEnabled && materialState.material.pomCapable}
-              pomScale={safePomScale}
-              tiling={tiling}
-            />
-          </PreviewErrorBoundary>
+          {materialState.material ? (
+            <>
+              <PreviewErrorBoundary>
+                <PreviewCanvas
+                  material={materialState.material}
+                  lighting={lighting}
+                  pomEnabled={pomEnabled && materialState.material.pomCapable}
+                  pomScale={safePomScale}
+                  tiling={tiling}
+                />
+              </PreviewErrorBoundary>
 
-          <MaterialHud
-            materialState={materialState}
-            lighting={lighting}
-            onLightingChange={setLighting}
-            onPomEnabledChange={setPomEnabled}
-            onPomScaleChange={setPomScale}
-            onTilingChange={setTiling}
-            pomEnabled={pomEnabled && materialState.material.pomCapable}
-            pomProfile={pomProfile}
-            pomScale={safePomScale}
-            tiling={tiling}
-          />
+              <MaterialHud
+                material={materialState.material}
+                materialState={materialState}
+                lighting={lighting}
+                onLightingChange={setLighting}
+                onPomEnabledChange={setPomEnabled}
+                onPomScaleChange={setPomScale}
+                onTilingChange={setTiling}
+                pomEnabled={pomEnabled && materialState.material.pomCapable}
+                pomProfile={pomProfile}
+                pomScale={safePomScale}
+                tiling={tiling}
+              />
+            </>
+          ) : (
+            <div className="flex h-full min-h-[52vh] items-center justify-center text-sm text-slate-600 lg:min-h-screen">
+              <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white/85 px-4 py-3">
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                {materialState.error ?? 'Loading first texture...'}
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </main>
@@ -727,6 +731,7 @@ function TextureLoading() {
 }
 
 function MaterialHud({
+  material,
   materialState,
   lighting,
   pomEnabled,
@@ -738,6 +743,7 @@ function MaterialHud({
   onPomScaleChange,
   onTilingChange,
 }: {
+  material: MaterialDefinition;
   materialState: MaterialState;
   lighting: LightingSettings;
   pomEnabled: boolean;
@@ -749,7 +755,6 @@ function MaterialHud({
   onPomScaleChange: (value: number) => void;
   onTilingChange: (value: number) => void;
 }) {
-  const material = materialState.material;
   const availableMaps = [
     ['Color', Boolean(material.mapUrls.albedo)],
     ['Normal', Boolean(material.mapUrls.normal)],
@@ -1025,25 +1030,6 @@ function TextureCard({
   );
 }
 
-function LocalTextureCard({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
-  return (
-    <button
-      className={[
-        'overflow-hidden rounded-md border bg-slate-950 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-400 hover:shadow-md',
-        selected ? 'border-cyan-500 ring-2 ring-cyan-100' : 'border-slate-800',
-      ].join(' ')}
-      onClick={onSelect}
-      type="button"
-    >
-      <div className="aspect-square bg-[url('/textures/stonework/stonework_albedo.webp')] bg-cover bg-center" />
-      <div className="space-y-1 p-2">
-        <p className="line-clamp-2 min-h-9 text-sm font-semibold leading-tight text-white">Stonework</p>
-        <p className="truncate text-[11px] text-slate-300">local · POM ready</p>
-      </div>
-    </button>
-  );
-}
-
 function SliderControl({
   label,
   value,
@@ -1218,15 +1204,8 @@ async function createWebGpuRenderer(props: any) {
   return renderer as any;
 }
 
-function getPomProfile(material: MaterialDefinition): PomProfile {
-  if (material.source === 'local') {
-    return {
-      defaultScale: 0.055,
-      maxScale: 0.09,
-    };
-  }
-
-  if (!material.pomCapable) {
+function getPomProfile(material: MaterialDefinition | null): PomProfile {
+  if (!material || !material.pomCapable) {
     return {
       defaultScale: 0.02,
       maxScale: 0.02,
@@ -1301,9 +1280,8 @@ function getMaterialSourceLabel(material: MaterialDefinition) {
       return 'Poly Haven';
     case 'pbrpx':
       return 'PBRPX';
-    case 'local':
     default:
-      return 'Local';
+      return 'Texture';
   }
 }
 

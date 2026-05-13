@@ -1,0 +1,16 @@
+demo
+dist-demo
+node_modules
+.github
+.context
+.vite
+CHANGELOG.md
+CONTRIBUTING.md
+index.html
+vite.config.ts
+vite.lib.config.ts
+tsconfig.json
+tsconfig.lib.json
+package-lock.json
+playwright-report
+test-results
