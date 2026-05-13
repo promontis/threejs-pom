@@ -26,7 +26,10 @@ const PARALLAX_MIN_LAYERS = 24;
 const PARALLAX_MAX_LAYERS = 40;
 const PARALLAX_REFINEMENT_STEPS = 5;
 
-export type LoadedTextureSet = {
+const DEFAULT_DEPTH = 0.025;
+const DEFAULT_REPEAT = 1;
+
+export type PomTextures = {
   albedo: THREE.Texture;
   normal?: THREE.Texture;
   roughness?: THREE.Texture;
@@ -35,22 +38,79 @@ export type LoadedTextureSet = {
   metalness?: THREE.Texture;
 };
 
-export type MaterialMapUrls = {
-  albedo: string;
-  normal?: string;
-  roughness?: string;
-  ao?: string;
-  height?: string;
-  metalness?: string;
+export type PomMaterialOptions = PomTextures & {
+  /** Depth of the parallax effect in UV units. Ignored when no `height` texture is supplied. Default 0.025. */
+  depth?: number;
+  /** UV repeat multiplier (tiling). Default 1. */
+  repeat?: number;
 };
 
-export type SurfaceMaterialOptions = {
-  pomEnabled: boolean;
-  pomScale: number;
-  tiling: number;
+export type LiveUniform<TValue> = { value: TValue };
+
+export type PomUniforms = {
+  depth: LiveUniform<number>;
+  repeat: LiveUniform<number>;
 };
 
-export function configureSurfaceTextures(textures: LoadedTextureSet) {
+export type PomMaterial = THREE.MeshStandardNodeMaterial & {
+  /** Live uniforms; mutate `.value` to tweak at runtime without recreating the material. */
+  pom: PomUniforms;
+};
+
+export function createPomMaterial(options: PomMaterialOptions): PomMaterial {
+  const {
+    albedo,
+    normal,
+    roughness,
+    ao,
+    height,
+    metalness,
+    depth = DEFAULT_DEPTH,
+    repeat = DEFAULT_REPEAT,
+  } = options;
+
+  configureTextures({ albedo, normal, roughness, ao, height, metalness });
+
+  const depthUniform = uniform(depth);
+  const repeatUniform = uniform(repeat);
+
+  const scaledUv = uv().mul(repeatUniform);
+  const mappedUv = height
+    ? parallaxOcclusionMapping(textureNode(height))(
+        scaledUv,
+        normalize(parallaxDirection as any),
+        depthUniform,
+      )
+    : scaledUv;
+
+  const material = new THREE.MeshStandardNodeMaterial({
+    metalness: metalness ? 1 : 0,
+    roughness: roughness ? 0.7 : 0.82,
+  }) as PomMaterial;
+
+  material.colorNode = textureNode(albedo, mappedUv).rgb;
+
+  if (normal) {
+    material.normalNode = normalMap(textureNode(normal, mappedUv));
+  }
+
+  if (roughness) {
+    material.roughnessNode = textureNode(roughness, mappedUv).r;
+  }
+
+  if (ao) {
+    material.aoNode = textureNode(ao, mappedUv).r;
+  }
+
+  if (metalness) {
+    material.metalnessNode = textureNode(metalness, mappedUv).r;
+  }
+
+  material.pom = { depth: depthUniform, repeat: repeatUniform };
+  return material;
+}
+
+function configureTextures(textures: PomTextures) {
   textures.albedo.colorSpace = THREE.SRGBColorSpace;
 
   for (const texture of [textures.normal, textures.roughness, textures.ao, textures.height, textures.metalness]) {
@@ -60,6 +120,7 @@ export function configureSurfaceTextures(textures: LoadedTextureSet) {
   }
 
   for (const texture of Object.values(textures)) {
+    if (!texture) continue;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = texture === textures.albedo || texture === textures.normal
@@ -67,48 +128,6 @@ export function configureSurfaceTextures(textures: LoadedTextureSet) {
       : DATA_TEXTURE_ANISOTROPY;
     texture.needsUpdate = true;
   }
-}
-
-export function createSurfaceMaterial(textures: LoadedTextureSet, options: SurfaceMaterialOptions) {
-  const uvScale = uniform(options.tiling);
-  const scaledUv = uv().mul(uvScale);
-  const usePom = options.pomEnabled && Boolean(textures.height);
-  const mappedUv = usePom && textures.height
-    ? parallaxOcclusionMapping(textureNode(textures.height))(
-        scaledUv,
-        normalize(parallaxDirection as any),
-        uniform(options.pomScale),
-      )
-    : scaledUv;
-
-  const material = new THREE.MeshStandardNodeMaterial({
-    metalness: textures.metalness ? 1 : 0,
-    roughness: textures.roughness ? 0.7 : 0.82,
-  });
-
-  material.colorNode = textureNode(textures.albedo, mappedUv).rgb;
-
-  if (textures.normal) {
-    material.normalNode = normalMap(textureNode(textures.normal, mappedUv));
-  }
-
-  if (textures.roughness) {
-    material.roughnessNode = textureNode(textures.roughness, mappedUv).r;
-  }
-
-  if (textures.ao) {
-    material.aoNode = textureNode(textures.ao, mappedUv).r;
-  }
-
-  if (textures.metalness) {
-    material.metalnessNode = textureNode(textures.metalness, mappedUv).r;
-  }
-
-  return material;
-}
-
-export function getOrderedTextureEntries(mapUrls: MaterialMapUrls) {
-  return Object.entries(mapUrls).filter((entry): entry is [keyof MaterialMapUrls, string] => Boolean(entry[1]));
 }
 
 function parallaxOcclusionMapping(heightMap: ReturnType<typeof textureNode>) {

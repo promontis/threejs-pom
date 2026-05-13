@@ -1,9 +1,9 @@
-# @promontis/pom
+# @promontis/threejs-pom
 
-[![npm version](https://img.shields.io/npm/v/@promontis/pom.svg?color=blue)](https://www.npmjs.com/package/@promontis/pom)
-[![npm downloads](https://img.shields.io/npm/dm/@promontis/pom.svg)](https://www.npmjs.com/package/@promontis/pom)
-[![bundle size](https://img.shields.io/bundlephobia/minzip/@promontis/pom?label=minzipped)](https://bundlephobia.com/package/@promontis/pom)
-[![license](https://img.shields.io/npm/l/@promontis/pom.svg)](./LICENSE)
+[![npm version](https://img.shields.io/npm/v/@promontis/threejs-pom.svg?color=blue)](https://www.npmjs.com/package/@promontis/threejs-pom)
+[![npm downloads](https://img.shields.io/npm/dm/@promontis/threejs-pom.svg)](https://www.npmjs.com/package/@promontis/threejs-pom)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@promontis/threejs-pom?label=minzipped)](https://bundlephobia.com/package/@promontis/threejs-pom)
+[![license](https://img.shields.io/npm/l/@promontis/threejs-pom.svg)](./LICENSE)
 [![demo](https://img.shields.io/badge/demo-github%20pages-7c3aed)](https://promontis.github.io/threejs-pom/)
 
 A [Three.js](https://threejs.org/) **WebGPU TSL surface material** with built-in
@@ -28,7 +28,7 @@ without a displacement map.
 ## Install
 
 ```bash
-npm install @promontis/pom three
+npm install @promontis/threejs-pom three
 ```
 
 `three` is a peer dependency — bring your own version (>=0.180.0).
@@ -37,33 +37,27 @@ npm install @promontis/pom three
 
 ```ts
 import * as THREE from 'three/webgpu';
-import {
-  configureSurfaceTextures,
-  createSurfaceMaterial,
-  type LoadedTextureSet,
-} from '@promontis/pom';
+import { createPomMaterial } from '@promontis/threejs-pom';
 
 const loader = new THREE.TextureLoader();
-const textures: LoadedTextureSet = {
+
+const material = createPomMaterial({
   albedo:    loader.load('/textures/brick_albedo.jpg'),
   normal:    loader.load('/textures/brick_normal.jpg'),
   roughness: loader.load('/textures/brick_roughness.jpg'),
   height:    loader.load('/textures/brick_height.png'),
   // ao, metalness are also supported and optional
-};
-
-// Set color space, wrapping, and anisotropy on the texture set.
-configureSurfaceTextures(textures);
-
-const material = createSurfaceMaterial(textures, {
-  pomEnabled: true,
-  pomScale:   0.025, // depth of the parallax effect in UV units
-  tiling:     1,
+  depth:  0.025, // parallax depth in UV units (default 0.025)
+  repeat: 1,     // UV tiling multiplier (default 1)
 });
 
 const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
 mesh.rotation.x = -Math.PI / 2;
 scene.add(mesh);
+
+// Tweak live without rebuilding the material:
+material.pom.depth.value  = 0.05;
+material.pom.repeat.value = 2;
 ```
 
 > [!TIP]
@@ -72,57 +66,37 @@ scene.add(mesh);
 
 ## API
 
-### `createSurfaceMaterial(textures, options): MeshStandardNodeMaterial`
+### `createPomMaterial(options): PomMaterial`
 
 Returns a `THREE.MeshStandardNodeMaterial` wired up for PBR with optional
-parallax occlusion mapping.
+parallax occlusion mapping. Texture color space, wrapping, and anisotropy are
+configured for you — pass raw `THREE.Texture` instances straight from your
+loader.
 
 ```ts
-type SurfaceMaterialOptions = {
-  pomEnabled: boolean;
-  pomScale:   number; // displacement scale (0.005 – 0.1 is a useful range)
-  tiling:     number; // UV multiplier
+type PomMaterialOptions = {
+  albedo:     THREE.Texture;
+  normal?:    THREE.Texture;
+  roughness?: THREE.Texture;
+  ao?:        THREE.Texture;
+  height?:    THREE.Texture;
+  metalness?: THREE.Texture;
+
+  /** Parallax depth in UV units. Default 0.025. Useful range: 0.005 – 0.1. */
+  depth?:  number;
+  /** UV repeat multiplier (tiling). Default 1. */
+  repeat?: number;
 };
 ```
 
-POM is automatically skipped when `textures.height` is not provided.
+POM is enabled automatically when `height` is supplied, and skipped otherwise.
 
-### `configureSurfaceTextures(textures)`
-
-Sets sensible defaults on a texture set:
-
-- `albedo` is treated as sRGB; all data maps are linear.
-- All maps wrap (`RepeatWrapping`).
-- Color maps get anisotropy 8; data maps get 4.
-
-Call this once per texture set, before passing it to `createSurfaceMaterial`.
-
-### `getOrderedTextureEntries(mapUrls)`
-
-Helper for loaders: returns the `[key, url]` entries of a `MaterialMapUrls`
-object in a stable order, filtering out empty slots. Useful when feeding a
-batch loader like `useLoader(THREE.TextureLoader, urls)`.
-
-### Types
+The returned material has a `.pom` field with live uniforms — assign to
+`.value` to tweak at runtime without rebuilding the shader graph:
 
 ```ts
-type LoadedTextureSet = {
-  albedo: THREE.Texture;
-  normal?: THREE.Texture;
-  roughness?: THREE.Texture;
-  ao?: THREE.Texture;
-  height?: THREE.Texture;
-  metalness?: THREE.Texture;
-};
-
-type MaterialMapUrls = {
-  albedo: string;
-  normal?: string;
-  roughness?: string;
-  ao?: string;
-  height?: string;
-  metalness?: string;
-};
+material.pom.depth.value  = 0.04;
+material.pom.repeat.value = 4;
 ```
 
 ## How the POM works
@@ -144,20 +118,26 @@ it is intentionally short and self-contained (~150 LOC).
 
 ```tsx
 import { Canvas, useLoader } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three/webgpu';
-import { configureSurfaceTextures, createSurfaceMaterial } from '@promontis/pom';
+import { createPomMaterial } from '@promontis/threejs-pom';
 
-function Surface({ urls, options }) {
+function Surface({ urls, depth, repeat }) {
   const [albedo, normal, roughness, height] = useLoader(THREE.TextureLoader, [
     urls.albedo,
     urls.normal,
     urls.roughness,
     urls.height,
   ]);
-  const textures = { albedo, normal, roughness, height };
 
-  configureSurfaceTextures(textures);
-  const material = createSurfaceMaterial(textures, options);
+  // Recreate only when the texture set changes; depth and repeat live as uniforms.
+  const material = useMemo(
+    () => createPomMaterial({ albedo, normal, roughness, height, depth, repeat }),
+    [albedo, normal, roughness, height],
+  );
+
+  useEffect(() => { material.pom.depth.value = depth; },  [material, depth]);
+  useEffect(() => { material.pom.repeat.value = repeat; }, [material, repeat]);
 
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]}>
@@ -170,7 +150,7 @@ function Surface({ urls, options }) {
 
 ## Browser support
 
-`@promontis/pom` runs on the WebGPU renderer. Today that means:
+`@promontis/threejs-pom` runs on the WebGPU renderer. Today that means:
 
 | Browser            | Status |
 |--------------------|--------|
@@ -187,7 +167,7 @@ for development.
 PRs welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for the project layout
 and dev setup. The repo is split into two folders:
 
-- `src/` — the published library (`@promontis/pom`)
+- `src/` — the published library (`@promontis/threejs-pom`)
 - `demo/` — the WebGPU viewer deployed to GitHub Pages
 
 ## License

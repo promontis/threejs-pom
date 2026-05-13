@@ -1,4 +1,4 @@
-# Contributing to @promontis/pom
+# Contributing to @promontis/threejs-pom
 
 Thanks for considering a contribution! This document describes how to set up
 the project, where to make changes, and how we handle pull requests.

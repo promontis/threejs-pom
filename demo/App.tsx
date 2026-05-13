@@ -33,11 +33,10 @@ import {
   textureSearchScore,
 } from './polyhaven';
 import {
-  configureSurfaceTextures,
-  createSurfaceMaterial,
-  getOrderedTextureEntries,
-  type LoadedTextureSet,
+  createPomMaterial,
+  type PomTextures,
 } from '../src/pomMaterial';
+import type { MaterialMapUrls } from './polyhaven';
 import {
   countPbrpxCategories,
   createPbrpxMaterialDefinition,
@@ -47,7 +46,7 @@ import {
 
 extend(THREE as any);
 
-const DEFAULT_POLYHAVEN_SELECTION = 'aerial_rocks_02';
+const DEFAULT_POLYHAVEN_SELECTION = 'rock_embedded_concrete_wall';
 
 const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
   { value: 'pom', label: 'POM score' },
@@ -123,7 +122,7 @@ export function App() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [sortMode, setSortMode] = useState<SortMode>('pom');
-  const [resolution, setResolution] = useState<TextureResolution>('1k');
+  const [resolution, setResolution] = useState<TextureResolution>('4k');
   const [pomEnabled, setPomEnabled] = useState(true);
   const [pomScale, setPomScale] = useState(0.025);
   const [tiling, setTiling] = useState(1);
@@ -602,22 +601,38 @@ function ParallaxSurface({
   pomScale: number;
   tiling: number;
 }) {
-  const textureEntries = useMemo(() => getOrderedTextureEntries(material.mapUrls), [material.mapUrls]);
+  const invalidate = useThree((state) => state.invalidate);
+  const textureEntries = useMemo(() => orderedTextureEntries(material.mapUrls), [material.mapUrls]);
   const textureUrls = useMemo(() => textureEntries.map(([, url]) => url), [textureEntries]);
   const loadedTextures = useLoader(THREE.TextureLoader, textureUrls) as THREE.Texture[];
 
   const textureSet = useMemo(() => {
-    const byKey = Object.fromEntries(
+    return Object.fromEntries(
       textureEntries.map(([key], index) => [key, loadedTextures[index]]),
-    ) as LoadedTextureSet;
-
-    configureSurfaceTextures(byKey);
-    return byKey;
+    ) as PomTextures;
   }, [loadedTextures, textureEntries]);
 
+  // Material is only recreated when the texture set or POM-on/off changes; depth and
+  // repeat are live uniforms (see effects below) so slider drags don't recompile.
   const surfaceMaterial = useMemo(() => {
-    return createSurfaceMaterial(textureSet, { pomEnabled, pomScale, tiling });
-  }, [pomEnabled, pomScale, textureSet, tiling]);
+    return createPomMaterial({
+      ...textureSet,
+      height: pomEnabled ? textureSet.height : undefined,
+      depth: pomScale,
+      repeat: tiling,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pomEnabled, textureSet]);
+
+  useEffect(() => {
+    surfaceMaterial.pom.depth.value = pomScale;
+    invalidate();
+  }, [invalidate, pomScale, surfaceMaterial]);
+
+  useEffect(() => {
+    surfaceMaterial.pom.repeat.value = tiling;
+    invalidate();
+  }, [invalidate, surfaceMaterial, tiling]);
 
   const geometry = useMemo(() => {
     const planeGeometry = new THREE.PlaneGeometry(10, 10, 1, 1);
@@ -1268,6 +1283,10 @@ function formatSliderValue(value: number, step: number) {
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
+}
+
+function orderedTextureEntries(mapUrls: MaterialMapUrls) {
+  return Object.entries(mapUrls).filter((entry): entry is [keyof MaterialMapUrls, string] => Boolean(entry[1]));
 }
 
 function roundToStep(value: number, step: number) {
