@@ -1,8 +1,7 @@
 export {
-  configureSurfaceTextures,
-  createSurfaceMaterial,
-  getOrderedTextureEntries,
-  type LoadedTextureSet,
-  type MaterialMapUrls,
-  type SurfaceMaterialOptions,
+  createPomMaterial,
+  type PomMaterial,
+  type PomMaterialOptions,
+  type PomTextures,
+  type PomUniforms,
 } from './pomMaterial';
