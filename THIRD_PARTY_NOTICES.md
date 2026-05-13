@@ -1,28 +1,29 @@
 # Third-Party Notices
 
-## webgpu-renderer parallax stonework textures
+This project bundles or links to the following third-party software and data.
 
-The files in `public/textures/stonework/` are WebP transcodes derived from:
-https://github.com/khudiiash/webgpu-renderer/tree/main/demos/intermediate/parallax/assets/textures/stonework
+## Three.js
 
-MIT License
+This library is built on top of [Three.js](https://threejs.org/) (MIT licensed)
+and uses the WebGPU renderer and TSL node material APIs from `three/webgpu` and
+`three/tsl`.
 
-Copyright (c) 2025 Dmytro Khudiyash
+## Demo data sources
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+The demo viewer (in `demo/`) fetches material textures from external services at
+runtime. None of these assets are redistributed with this package.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+- **Poly Haven** — <https://polyhaven.com/textures>. Textures and metadata are
+  retrieved via the [Poly Haven public API](https://github.com/Poly-Haven/Public-API).
+  Poly Haven assets are released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/);
+  individual asset attribution is shown in the viewer.
+- **PBRPX** — <https://pbrpx.com>. The viewer can browse the public asset
+  library through the PBRPX API. Refer to the PBRPX site for licensing terms of
+  individual assets.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+## Parallax occlusion mapping reference implementation
+
+The TSL parallax occlusion mapping function in `src/pomMaterial.ts` is a
+reimplementation inspired by the WebGPU reference shader at
+<https://github.com/khudiiash/webgpu-renderer> (MIT licensed,
+Copyright (c) 2025 Dmytro Khudiyash).

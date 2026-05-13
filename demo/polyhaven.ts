@@ -1,8 +1,6 @@
 export const POLYHAVEN_API_BASE =
   import.meta.env.VITE_POLYHAVEN_API_BASE?.replace(/\/$/, '') ?? '/polyhaven-api';
 
-export const LOCAL_STONEWORK_ID = 'local-stonework';
-
 export type TextureResolution = '1k' | '2k' | '4k' | '8k' | '16k';
 
 export type SortMode = 'pom' | 'popular' | 'newest' | 'name';
@@ -46,7 +44,7 @@ export type MaterialMapUrls = {
   metalness?: string;
 };
 
-export type MaterialSource = 'local' | 'polyhaven' | 'pbrpx';
+export type MaterialSource = 'polyhaven' | 'pbrpx';
 
 export type MaterialDefinition = {
   id: string;
@@ -122,24 +120,6 @@ const MAP_KEY_CANDIDATES = {
   ao: ['AO', 'ao', 'Ambient Occlusion', 'ambient_occlusion'],
   height: ['Displacement', 'displacement', 'Height', 'height', 'Bump', 'bump'],
   metalness: ['Metal', 'metal', 'Metalness', 'metalness'],
-};
-
-export const LOCAL_STONEWORK_MATERIAL: MaterialDefinition = {
-  id: LOCAL_STONEWORK_ID,
-  name: 'Stonework',
-  source: 'local',
-  categories: ['demo', 'stone', 'wall'],
-  tags: ['parallax', 'height', 'normal'],
-  mapUrls: {
-    albedo: '/textures/stonework/stonework_albedo.webp',
-    normal: '/textures/stonework/stonework_normal.webp',
-    roughness: '/textures/stonework/stonework_roughness.webp',
-    ao: '/textures/stonework/stonework_ao.webp',
-    height: '/textures/stonework/stonework_height.webp',
-  },
-  loadedResolution: 'local',
-  pomCapable: true,
-  warnings: [],
 };
 
 export async function getTextureAssets(signal?: AbortSignal): Promise<PolyHavenAsset[]> {
