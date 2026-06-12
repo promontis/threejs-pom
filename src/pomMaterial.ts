@@ -1,30 +1,16 @@
 import * as THREE from 'three/webgpu';
 import {
-  Break,
-  Fn,
-  If,
-  Loop,
-  abs,
-  dFdx,
-  dFdy,
-  float,
-  max,
-  mix,
   normalMap,
   normalize,
   parallaxDirection,
-  saturate,
   texture as textureNode,
   uniform,
   uv,
-  vec3,
 } from 'three/tsl';
+import { parallaxOcclusionUv } from './parallaxOcclusionUv';
 
 const COLOR_TEXTURE_ANISOTROPY = 8;
 const DATA_TEXTURE_ANISOTROPY = 4;
-const PARALLAX_MIN_LAYERS = 24;
-const PARALLAX_MAX_LAYERS = 40;
-const PARALLAX_REFINEMENT_STEPS = 5;
 
 const DEFAULT_DEPTH = 0.025;
 const DEFAULT_REPEAT = 1;
@@ -75,12 +61,11 @@ export function createPomMaterial(options: PomMaterialOptions): PomMaterial {
   const repeatUniform = uniform(repeat);
 
   const scaledUv = uv().mul(repeatUniform);
-  const mappedUv = height
-    ? parallaxOcclusionMapping(textureNode(height))(
-        scaledUv,
-        normalize(parallaxDirection as any),
-        depthUniform,
-      )
+  const heightMap = height ? textureNode(height) : null;
+  const mappedUv = heightMap
+    ? parallaxOcclusionUv((sampleUv, ddx, ddy) =>
+        (heightMap.sample(sampleUv) as any).grad(ddx, ddy).r,
+      )(scaledUv, normalize(parallaxDirection as any), depthUniform)
     : scaledUv;
 
   const material = new THREE.MeshStandardNodeMaterial({
@@ -130,50 +115,3 @@ function configureTextures(textures: PomTextures) {
   }
 }
 
-function parallaxOcclusionMapping(heightMap: ReturnType<typeof textureNode>) {
-  return Fn((args: [any, any, any]) => {
-    const [startUv, viewDirTs, depthScale] = args;
-    const ddxUv = dFdx(startUv);
-    const ddyUv = dFdy(startUv);
-    const safeViewZ = max(abs(viewDirTs.z), 0.2);
-    const angleFactor = saturate(float(1).sub(safeViewZ).div(0.8));
-    const depthLayers = mix(float(PARALLAX_MIN_LAYERS), float(PARALLAX_MAX_LAYERS), angleFactor);
-    const layerDepth = float(1).div(depthLayers);
-    const uvDelta = viewDirTs.xy.mul(depthScale).div(safeViewZ.mul(depthLayers));
-    const posDelta = vec3(uvDelta, layerDepth);
-    const currentPos = vec3(startUv, 1).toVar();
-    const prevPos = vec3(startUv, 1).toVar();
-    const sampleHeight = (sampleUv: any) => (heightMap.sample(sampleUv) as any).grad(ddxUv, ddyUv).r;
-
-    Loop(PARALLAX_MAX_LAYERS, () => {
-      const heightSample = sampleHeight(currentPos.xy);
-
-      If(currentPos.z.lessThanEqual(heightSample), () => {
-        Break();
-      });
-
-      prevPos.assign(currentPos);
-      currentPos.subAssign(posDelta);
-    });
-
-    Loop(PARALLAX_REFINEMENT_STEPS, () => {
-      const midPos = currentPos.add(prevPos).mul(0.5).toVar();
-      const heightSample = sampleHeight(midPos.xy);
-
-      If(midPos.z.lessThanEqual(heightSample), () => {
-        currentPos.assign(midPos);
-      }).Else(() => {
-        prevPos.assign(midPos);
-      });
-    });
-
-    currentPos.x
-      .lessThan(0)
-      .or(currentPos.x.greaterThan(1))
-      .or(currentPos.y.lessThan(0))
-      .or(currentPos.y.greaterThan(1))
-      .discard();
-
-    return currentPos.xy;
-  });
-}

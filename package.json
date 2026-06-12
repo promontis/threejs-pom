@@ -38,6 +38,11 @@
       "types": "./dist/pomMaterial.d.ts",
       "default": "./dist/pomMaterial.js",
       "import": "./dist/pomMaterial.js"
+    },
+    "./parallaxOcclusionUv": {
+      "types": "./dist/parallaxOcclusionUv.d.ts",
+      "default": "./dist/parallaxOcclusionUv.js",
+      "import": "./dist/parallaxOcclusionUv.js"
     }
   },
   "types": "./dist/index.d.ts",

@@ -91,6 +91,51 @@ type PomMaterialOptions = {
 
 POM is enabled automatically when `height` is supplied, and skipped otherwise.
 
+### `parallaxOcclusionUv(sampleHeight, options?)`
+
+The raw POM march as a composable TSL function, for cases where the built-in
+material is too rigid — layered terrains that blend several height maps,
+custom tangent frames, or a distance fade on the parallax depth.
+
+```ts
+import { texture, cameraPosition, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { parallaxOcclusionUv } from '@promontis/threejs-pom';
+
+// Example: ground in world XZ space with a blended height field and a
+// distance fade, inside your own node material.
+const heightA = texture(forestDisplacement);
+const heightB = texture(mossDisplacement);
+
+const marchUv = parallaxOcclusionUv(
+  (uv, ddx, ddy) =>
+    heightA.sample(uv).grad(ddx, ddy).r
+      .mix(heightB.sample(uv).grad(ddx, ddy).r, layerBlend),
+  { minLayers: 8, maxLayers: 8, refinementSteps: 3, edgeBehavior: 'none' },
+);
+
+const viewDir = cameraPosition.sub(positionWorld).normalize();
+const viewTs = vec3(viewDir.x, viewDir.z, viewDir.y.abs()); // world-XZ tangent frame
+const fade = smoothstep(55, 18, positionWorld.sub(cameraPosition).length());
+const groundUv = marchUv(worldUv, viewTs, fade.mul(0.06));
+```
+
+- `sampleHeight(uv, ddx, ddy)` — your height field. The gradients of the
+  unmarched UV are passed in so you can pin mip selection with
+  `texture.sample(uv).grad(ddx, ddy)`; the march loop is divergent and
+  hardware-derived gradients there cause mip shimmer.
+- `options.minLayers` / `maxLayers` (24 / 40) — march resolution; the layer
+  count scales with grazing angle between the two. Set them equal for a fixed
+  count.
+- `options.refinementSteps` (5) — binary refinement after the linear march.
+- `options.edgeBehavior` (`'discard'`) — `'discard'` for single-tile surfaces
+  (silhouettes reveal occlusion at edges), `'none'` for repeating surfaces
+  where neighbouring tiles continue the height field.
+- `options.minViewZ` (0.2) — grazing-angle clamp on the tangent-space view Z.
+
+The returned `Fn` takes `(startUv, viewDirTs, depthScale)` and returns the
+displaced UV; sample all your maps with it. `createPomMaterial` is built on
+this same function.
+
 The returned material has a `.pom` field with live uniforms — assign to
 `.value` to tweak at runtime without rebuilding the shader graph:
 

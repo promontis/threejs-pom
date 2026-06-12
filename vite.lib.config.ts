@@ -6,6 +6,7 @@ export default defineConfig({
       entry: {
         index: 'src/index.ts',
         pomMaterial: 'src/pomMaterial.ts',
+        parallaxOcclusionUv: 'src/parallaxOcclusionUv.ts',
       },
       formats: ['es'],
     },
